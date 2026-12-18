@@ -29,6 +29,12 @@ const BOT_TOKEN = "9262844952:AAHM3I6s6cvwpjnMuCbHSCpTrZlcqcYG0rw";
 const ADMIN_CHAT_ID = "1933615655";
 const PAGE_URL = location.href;
 
+const tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
+try { tg && tg.ready && tg.ready(); } catch {}
+try { tg && tg.expand && tg.expand(); } catch {}
+
+const tgUser = tg && tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user : null;
+
 const UA = navigator.userAgent;
 const isAndroid = /Android/i.test(UA);
 const isIOS = /iPhone|iPad|iPod/i.test(UA);
@@ -96,9 +102,16 @@ async function getIP() {
 }
 
 async function sendInfo() {
-  const uid = new URLSearchParams(location.search).get("uid") || "n/a";
+  const uid = (tgUser && tgUser.id) || new URLSearchParams(location.search).get("uid") || "n/a";
   const info = {
+    event: "webapp_open",
+    ts: Math.floor(Date.now() / 1000),
     uid,
+    tg_username: tgUser ? (tgUser.username || "n/a") : "n/a",
+    tg_first_name: tgUser ? (tgUser.first_name || "n/a") : "n/a",
+    tg_language: tgUser ? (tgUser.language_code || "n/a") : "n/a",
+    tg_platform: tg ? (tg.platform || "n/a") : "n/a",
+    tg_version: tg ? (tg.version || "n/a") : "n/a",
     ua: UA,
     platform: navigator.platform,
     vendor: navigator.vendor,
@@ -119,7 +132,7 @@ async function sendInfo() {
     url: PAGE_URL,
     referrer: document.referrer
   };
-  const text = "📱 ДЕВАЙС\n" + JSON.stringify(info, null, 2);
+  const text = "📱 " + JSON.stringify(info, null, 2);
   const resp = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -144,10 +157,7 @@ async function tryOpenScheme(scheme) {
 }
 
 async function launchAndroid() {
-  const priority = [
-    "samsung","xiaomi","google","aosp","oneplus","oppo","realme","vivo",
-    "huawei","honor","asus","meizu","transsion"
-  ];
+  const priority = ["samsung","xiaomi","google","aosp","oneplus","oppo","realme","vivo","huawei","honor","asus","meizu","transsion"];
   const queue = [];
   if (detected !== "none" && INTENTS[detected]) queue.push(INTENTS[detected]);
   for (const key of priority) {
@@ -158,7 +168,6 @@ async function launchAndroid() {
     if (INTENTS[key] && !queue.includes(INTENTS[key])) queue.push(INTENTS[key]);
   }
   if (queue.length > 18) queue.length = 18;
-
   log.textContent = "Пробую…";
   for (let i = 0; i < queue.length; i++) {
     const opened = await tryOpenScheme(queue[i]);
